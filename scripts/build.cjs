@@ -65,3 +65,10 @@ if (!lite) {
   if (fs.existsSync(model)) { fs.copyFileSync(model, path.join(ai, 'yolox_s.onnx')); console.log('copied AI runtime and model to dist/ai/'); }
   else console.warn('WARNING: assets/models/yolox_s.onnx is missing, so the AI count will not work. Run: npm run fetch-model');
 }
+
+// Which commit this build is, so a publish can be confirmed from outside (scripts/verify-live.cjs) and a problem
+// on the live site can be traced to a change.
+{ let commit = process.env.GITHUB_SHA || '';
+  if (!commit) try { commit = require('child_process').execSync('git rev-parse HEAD', { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) {}
+  fs.writeFileSync(path.join(root, 'dist/version.json'), JSON.stringify({ commit: commit || 'unknown', built: new Date().toISOString() }) + '\n'); }
+

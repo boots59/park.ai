@@ -25,10 +25,18 @@ npm run check:rules     # database rules in the Firebase emulator (needs Java). 
 | `docs/` | Evidence, results, privacy, data sources. Update them in the same change as the code |
 | `submission/` | Pitch deck, scripts, description |
 
+## How changes ship (read `docs/SHIPPING.md`)
+- Work on a branch named `claude/<what-it-does>` and open a pull request into `main`. Never push to `main`.
+- Checks run on the pull request. When they are green, merging publishes the site and confirms it is live.
+- Merge your own pull request only for changes students do not see (fixes, tests, documents, back end). Anything that
+  changes how the app looks or reads, the database rules, what is collected, or security waits for Kell.
+- One task, one branch, one pull request. Update from `main` before merging.
+
 ## Rules that are not negotiable
 - **No invented facts.** A number on screen or in a document comes from `data/` or `docs/RESULTS.md`, or it is labelled as an estimate, a prediction or sample data.
 - **Nothing old is shown as live.** Every count carries its age.
 - **No plates, faces, names, device ids or location** are collected, stored or sent. Camera frames and photos stay in memory on the device.
 - **Not a KSU system.** Do not add KSU logos or wording that implies endorsement.
 - Run `npm test` and `npm run check:browser` before committing. Do not weaken a test to make it pass.
+- Do not publish by hand or bypass the checks. If a check is wrong, fix the check in its own pull request.
 - Record who did what in `docs/CONTRIBUTIONS.md` and what changed in `docs/CHANGELOG.md`.

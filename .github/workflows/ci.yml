@@ -1,11 +1,39 @@
-name: tests
-on: [push, pull_request]
+# Checks every change before it can reach students. Runs on every pull request, and is reused by the publish
+# workflow, so nothing is published that has not passed exactly these checks.
+name: checks
+on:
+  pull_request:
+  workflow_call:
+permissions: { contents: read }
+concurrency: { group: "checks-${{ github.ref }}", cancel-in-progress: true }
 jobs:
-  test:
+  app:
+    name: app tests and browser check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - uses: actions/cache@v4
+        with: { path: assets/models, key: "model-${{ hashFiles('scripts/fetch-model.cjs') }}" }
+      - run: npm run fetch-model
       - run: npm test
+      # Playwright is not in package.json (some development machines provide their own), so CI installs it here.
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm run check:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: screenshots/, retention-days: 7, if-no-files-found: ignore }
+  rules:
+    name: database rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm run check:rules
