@@ -31,6 +31,8 @@ Fill in the blanks yourself. A reviewer (or a Claude Corps application) will tru
 
 - 2026-11-21: Kell asked for real-time alerts like those in a video about catching an attack early. Claude wrote the app's failure reports, the monitor, its tests and the workflow. Kell receives the alerts and decides the thresholds.
 
+- 2026-12-01: Kell asked to start improving the back end so the app can hold more users. Claude measured what a phone downloads, changed shared mode to check a change stamp first, and wrote the tests and `docs/SCALING.md`. Kell pastes the rules and reads the real usage in the Firebase console.
+
 ## AI use statement (draft)
 "Built with AI coding assistants (Claude, Codex). I set the requirements, made the product decisions and checked the outputs;
 the commit history shows which assistant wrote each part. The product runs one AI model, an open-source vehicle detector, and a person confirms every count it suggests."

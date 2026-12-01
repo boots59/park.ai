@@ -477,6 +477,47 @@ const photo = () => ({ files: [{}], value: 'x' });
     b.run("told.last = {}; for (let i = 0; i < 20; i++) { told.last = {}; tell('js', 'x' + i); }");
     assert.equal(sent.filter(s => /signals\.json/.test(s[0])).length, 6);                                    // and six a visit at most
   });
+  // ---- What a phone downloads in shared mode. With thousands of phones open, this is the cost that matters. ----
+  const fetched = (db, from = 0) => db.log.slice(from).filter(r => r.method === 'GET').map(r => r.path.replace('v1/', ''));
+  await atest('an idle phone asks only whether anything changed, and downloads nothing else', async () => {
+    const db = fakeDatabase(), b = boot({}, { syncUrl: 'https://example.test', fetch: db.fetch });
+    await b.run('syncNow()');                                                    // the first check of a visit fetches everything once
+    assert.deepEqual(fetched(db).sort(), ['counts', 'history', 'reports', 'stamp']);
+    const mark = db.log.length;
+    for (let i = 0; i < 20; i++) await b.run('syncNow()');                       // five minutes of checks with nothing happening
+    assert.deepEqual([...new Set(fetched(db, mark))], ['stamp']); assert.equal(fetched(db, mark).length, 20);
+  });
+  await atest('a change on one phone moves the stamp, and another phone downloads once on its next check', async () => {
+    const db = fakeDatabase(), opt = { syncUrl: 'https://example.test', fetch: db.fetch };
+    const monitor = boot({}, opt), student = boot({}, opt);
+    await student.run('syncNow()'); await student.run('syncNow()');
+    monitor.run('startSurvey()'); monitor.els.count.value = '9'; monitor.els.coverage.checked = true; monitor.run('finishSurvey()'); await monitor.run('syncNow()');
+    assert.ok(db.data.v1.stamp > 1);                                              // set by the database's clock, not by the phone
+    const mark = db.log.length;
+    await student.run('syncNow()');
+    assert.deepEqual(fetched(db, mark).sort(), ['counts', 'reports', 'stamp']);   // not the history: that is once a visit
+    assert.match(student.els.cards.innerHTML, /bay-count">9<\/b><span class="status recent">Counted/);
+    const again = db.log.length; await student.run('syncNow()');
+    assert.deepEqual(fetched(db, again), ['stamp']);
+  });
+  await atest('after five quiet minutes a phone downloads anyway, in case a change did not move the stamp', async () => {
+    const db = fakeDatabase(), b = boot({}, { syncUrl: 'https://example.test', fetch: db.fetch }), realNow = Date.now;
+    await b.run('syncNow()');
+    db.data.v1 = { ...db.data.v1, counts: { L3_West: { count: 7, start: realNow() - 60e3, end: realNow(), version: 1, category: 'Regular student stalls' } } }; // written without moving the stamp
+    const mark = db.log.length; await b.run('syncNow()'); assert.deepEqual(fetched(db, mark), ['stamp']);
+    try { Date.now = () => realNow() + 6 * 60e3; const later = db.log.length; await b.run('syncNow()'); assert.deepEqual(fetched(db, later).sort(), ['counts', 'reports', 'stamp']); }
+    finally { Date.now = realNow; }
+  });
+  await atest('with database rules that do not have the stamp yet, every check downloads as before, and still works', async () => {
+    const db = fakeDatabase({ noStamp: true }), opt = { syncUrl: 'https://example.test', fetch: db.fetch };
+    const monitor = boot({}, opt), student = boot({}, opt);
+    await student.run('syncNow()');
+    monitor.run('startSurvey()'); monitor.els.count.value = '9'; monitor.els.coverage.checked = true; monitor.run('finishSurvey()'); await monitor.run('syncNow()');
+    assert.equal(monitor.run('outbox.length'), 0); assert.equal(monitor.run('refusedCount'), 0);       // the refused stamp is not an error
+    const mark = db.log.length; await student.run('syncNow()'); await student.run('syncNow()');
+    assert.deepEqual(fetched(db, mark).sort(), ['counts', 'counts', 'reports', 'reports', 'stamp', 'stamp']);
+    assert.match(student.els.cards.innerHTML, /bay-count">9<\/b>/);
+  });
   await atest('with a database configured but no ?live in the address, the page stays the self-contained demo', async () => {
     const db = fakeDatabase(), els = {};
     const b = boot({}, { replay: true });                                             // boot() without syncUrl has no location at all

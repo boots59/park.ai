@@ -38,6 +38,8 @@ const count = (extra = {}) => ({ count: 12, start: now - 60e3, end: now, version
     await allow('an error signal (a time and a kind, nothing else)', await send('POST', '/v1/signals', { t: now, kind: 'js' }));
     await allow('an error detail', await send('POST', '/v1/errors', { t: now, kind: 'js', msg: 'TypeError: x is not a function @ 120:14' }));
     await allow('the monitor reading signals', await send('GET', '/v1/signals'));
+    await allow('moving the change stamp to the database\'s own clock', await send('PUT', '/v1/stamp', { '.sv': 'timestamp' }));
+    await allow('reading the change stamp', await send('GET', '/v1/stamp'));
     await allow('reading counts', await send('GET', '/v1/counts'));
     await allow('reading the newest reports', (await fetch(url('/v1/reports') + '&orderBy=%22%24key%22&limitToLast=300')).status);
 
@@ -69,6 +71,9 @@ const count = (extra = {}) => ({ count: 12, start: now - 60e3, end: now, version
     await deny('an oversized error detail', await send('POST', '/v1/errors', { t: now, kind: 'js', msg: 'x'.repeat(5000) }));
     await deny('the monitor\'s probe write', await send('PUT', '/v1/monitor-probe', { t: now }));
     await deny('the monitor\'s probe delete', await send('DELETE', '/v1/counts/monitor-probe'));
+    await deny('setting the change stamp to a chosen time', await send('PUT', '/v1/stamp', now + 5000));
+    await deny('setting the change stamp to text', await send('PUT', '/v1/stamp', 'x'));
+    await deny('deleting the change stamp', await send('DELETE', '/v1/stamp'));
     await deny('writing outside the app\'s data', await send('PUT', '/v2/anything', { a: 1 }));
     await deny('writing at the top', await send('PUT', '/v1/extra', { a: 1 }));
 

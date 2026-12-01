@@ -160,6 +160,11 @@
             ".validate": false
           }
         }
+      },
+      "stamp": {
+        ".read": true,
+        ".write": "newData.exists()",
+        ".validate": "newData.isNumber() && newData.val() === now"
       }
     }
   }

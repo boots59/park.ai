@@ -870,10 +870,11 @@ function syncNow() {
         outbox.shift(); saveOutbox();
       }
       const remote = await Sync.pull(), t = now(), theirs = ParkingModel.sanitize(remote.counts, ZONE_IDS);
+      // Each part is null when nothing changed and it was not downloaded: keep what this phone already has.
       for (const z of ZONE_IDS) if (theirs[z] && (!records[z] || theirs[z].start > records[z].start)) records[z] = theirs[z]; // newest count wins
       const seen = new Set();
-      reports = ParkingModel.cleanReports([...remote.reports, ...reports], ZONE_IDS, t).filter(r => { const k = r.zone + r.band + r.t; return !seen.has(k) && seen.add(k); });
-      sharedHistory = remote.history.filter(h => h && DECK.zones[h.zone] && Number.isFinite(h.t) && Number.isInteger(h.count));
+      if (remote.reports) reports = ParkingModel.cleanReports([...remote.reports, ...reports], ZONE_IDS, t).filter(r => { const k = r.zone + r.band + r.t; return !seen.has(k) && seen.add(k); });
+      if (remote.history) sharedHistory = remote.history.filter(h => h && DECK.zones[h.zone] && Number.isFinite(h.t) && Number.isInteger(h.count));
       save(); saveReports(); render();
       if (Sync.auth && !Sync.signedIn()) applyLock(); // the sign-in ran out: the Count screen locks until the monitor signs in again
       $('syncStatus').textContent = 'Shared between phones · updated ' + new Date().toLocaleTimeString() + (refusedCount ? ' · ' + refusedCount + ' entr' + (refusedCount > 1 ? 'ies were' : 'y was') + ' refused by the shared database and not sent' : '');
@@ -887,7 +888,10 @@ function startSharing() {
   if (!Sync.on) return;
   $('demoControls').classList.add('hidden'); // a simulated clock makes no sense with shared real entries
   $('notice').innerHTML = '<b>Live test.</b> Entries are typed in by testers and not verified.';
-  syncNow(); setInterval(syncNow, 15000);
+  // A phone in a pocket does not need fresh counts: check only while the page is on screen, and at once when it returns.
+  const onScreen = () => typeof document === 'undefined' || !document.hidden;
+  syncNow(); setInterval(() => { if (onScreen()) syncNow(); }, 15000);
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', () => { if (onScreen()) syncNow(); });
 }
 // A link between the two modes, shown only when a shared database is configured.
 function renderModeLink() {

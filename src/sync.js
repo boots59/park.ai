@@ -6,6 +6,8 @@
 //   counts/<bay>   the latest staff count for each bay (replaced, never added)
 //   reports/<id>   student reports { zone, band, t }
 //   history/<id>   every staff count { zone, t, count }, for "typical at this hour"
+//   stamp          the time of the last change, set by the database. Phones read this one small value on every
+//                  check and download the rest only when it has moved (see pull below).
 //
 // Monitor sign-in (OPTIONAL, off unless Settings.authKey is set): Firebase Authentication, also used as plain
 // web addresses. A signed-in monitor's counts carry a short-lived token that the database rules check
@@ -57,11 +59,41 @@ const Sync = (() => {
     return res.json();
   }
   const list = obj => obj && typeof obj === 'object' ? Object.values(obj) : [];
+
+  // ---- Reading, cheaply. With thousands of phones open, what each one downloads every 15 seconds is the cost. ----
+  // 1. Every check reads only /v1/stamp: one number. If it has not moved, nothing else is downloaded.
+  // 2. When it has moved, the phone fetches the counts (one record per bay) and the newest 100 reports. A report
+  //    lasts at most 10 minutes, so older ones are never needed.
+  // 3. Every 5 minutes it fetches those anyway, in case a change was made without moving the stamp.
+  // 4. Past counts ("typical at this hour") change slowly: they are fetched once per visit, and again on a new day.
+  // If the database's rules do not have the stamp yet, the read is refused and every check downloads as before.
+  // Each part of the answer is null when it was not fetched: the page keeps what it already has.
+  const SAFETY = 5 * 60e3, seen = { stamp: undefined, at: 0, day: '' };
+  async function pull() {
+    const t = Date.now(), day = new Date(t).toISOString().slice(0, 10), out = { counts: null, reports: null, history: null };
+    const res = await fetch(base + '/v1/stamp.json');
+    let moved = true;
+    if (res.ok) { const stamp = await res.json(); moved = stamp !== seen.stamp; seen.stamp = stamp; }
+    else if (res.status >= 500) throw Error('Sharing failed (' + res.status + ')');
+    if (moved || t - seen.at > SAFETY) {
+      const [counts, reports] = await Promise.all([call('/v1/counts.json', 'GET'), call('/v1/reports.json?orderBy=%22%24key%22&limitToLast=100', 'GET')]);
+      out.counts = counts && typeof counts === 'object' ? counts : {}; out.reports = list(reports); seen.at = t;
+    }
+    if (seen.day !== day) { out.history = list(await call('/v1/history.json?orderBy=%22%24key%22&limitToLast=2000', 'GET')); seen.day = day; }
+    return out;
+  }
+  // After this phone changes something, move the stamp so every other phone fetches on its next check. The database
+  // writes its own clock as the value. A refusal (rules without the stamp) is harmless: phones fall back to step 3.
+  async function touch(result) {
+    seen.at = 0; // and this phone fetches on its own next check
+    try { await fetch(base + '/v1/stamp.json', { method: 'PUT', body: JSON.stringify({ '.sv': 'timestamp' }) }); } catch (e) {}
+    return result;
+  }
   return {
     on, available, auth,
     signIn, signOut: () => keep(null), signedIn: () => !!session, uid: () => session ? session.uid : '',
-    saveCount: (zone, record) => call('/v1/counts/' + encodeURIComponent(zone) + '.json', 'PUT', record, true),
-    addReport: report => call('/v1/reports.json', 'POST', report),
+    saveCount: (zone, record) => call('/v1/counts/' + encodeURIComponent(zone) + '.json', 'PUT', record, true).then(touch),
+    addReport: report => call('/v1/reports.json', 'POST', report).then(touch),
     // A failure seen on this phone: a public tally mark (time and kind) the monitor counts, and the message,
     // which is write-only. Never awaited and never retried: reporting a failure must not cause another.
     signal(kind, msg) {
@@ -71,14 +103,7 @@ const Sync = (() => {
     },
     // With sign-in on, each history entry says which monitor account made it: the audit trail.
     addHistory: entry => call('/v1/history.json', 'POST', auth && session ? { ...entry, by: session.uid } : entry, true),
-    // Everything a phone needs to draw the page. The newest 300 reports and 2000 past counts are plenty.
-    async pull() {
-      const [counts, reports, history] = await Promise.all([
-        call('/v1/counts.json', 'GET'),
-        call('/v1/reports.json?orderBy=%22%24key%22&limitToLast=300', 'GET'),
-        call('/v1/history.json?orderBy=%22%24key%22&limitToLast=2000', 'GET')]);
-      return { counts: counts && typeof counts === 'object' ? counts : {}, reports: list(reports), history: list(history) };
-    },
+    pull,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Sync;

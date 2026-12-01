@@ -144,3 +144,9 @@ Codex: work on a separate branch and rebase onto `main` before changing `src/`.
   - `docs/SECURITY.md` rewritten with the setup order and what is still open.
 - **Monitoring and alerts** (`docs/MONITORING.md`). The app reports its own failures as anonymous tally marks (`signals`) with private messages (`errors`). `scripts/monitor.cjs` runs every five minutes from GitHub Actions: it checks the site, the model file, the database, three things the database must refuse, floods of entries, bad records and the tally marks. An alert is a GitHub issue that mentions the owner; repeats are not re-sent and it closes itself when clear. Limits are in `monitor/config.json`; the judgement has 9 tests in `npm test`. Both rule files gained `signals` and `errors` (91 emulator checks).
 
+## 2026-12-01 (Claude, at Kell's request)
+- **Shared mode downloads far less** (`docs/SCALING.md`). Each phone used to download all counts, 300 reports and 2,000 past counts every 15 seconds. It now reads one number, a change stamp the database sets to its own clock when anything is saved, and downloads the counts and the newest 100 reports only when that has moved, plus once every five minutes as a safety net. Past counts are fetched once per visit. Nothing is fetched while the page is in the background. Estimated per phone with full lists: about 40 MB an hour before, about 0.2 MB now.
+- `firebase/rules.json` and `rules-signin.json` gain `stamp` (101 emulator checks). **Paste the rules into the Firebase console to switch the stamp on.** Until then phones download on every check, as before.
+- The test database keeps a log of requests, and four new tests count what a phone downloads when idle, after a change, after five quiet minutes, and with rules that lack the stamp.
+- `docs/MONITORING.md` corrected: GitHub has been running the monitor about three times a day, not every five minutes.
+
