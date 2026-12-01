@@ -1,22 +1,43 @@
-# Publishes the demo page to GitHub Pages. MANUAL ONLY: it runs when someone
-# presses "Run workflow" on the Actions tab, never on its own.
+# Publishes the site. Runs by itself when a change lands on main, and can be started by hand from the Actions tab.
+# Order: the same checks as a pull request, then publish, then confirm the live site is serving this exact commit.
+# A change that only touches documents does not publish, because the site would be identical.
 # One-time setup: repository Settings -> Pages -> Source: GitHub Actions.
 name: publish demo
-on: workflow_dispatch
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md", "submission/**", "monitor/**", "firebase/**", "outreach/**"]
+  workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
+concurrency: { group: pages, cancel-in-progress: false }
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - uses: actions/cache@v4
+        with: { path: assets/models, key: "model-${{ hashFiles('scripts/fetch-model.cjs') }}" }
       - run: npm run fetch-model
-      - run: npm test
+      - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: deploy
         uses: actions/deploy-pages@v4
+  verify:
+    name: confirm the live site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/verify-live.cjs

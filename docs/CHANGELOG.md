@@ -149,4 +149,5 @@ Codex: work on a separate branch and rebase onto `main` before changing `src/`.
 - `firebase/rules.json` and `rules-signin.json` gain `stamp` (101 emulator checks). **Paste the rules into the Firebase console to switch the stamp on.** Until then phones download on every check, as before.
 - The test database keeps a log of requests, and four new tests count what a phone downloads when idle, after a change, after five quiet minutes, and with rules that lack the stamp.
 - `docs/MONITORING.md` corrected: GitHub has been running the monitor about three times a day, not every five minutes.
+- **Changes now ship through pull requests, and publishing is automatic** (`docs/SHIPPING.md`). Checks on every pull request: the app's tests, the browser check and the database rules in the emulator. Merging to `main` runs the same checks, publishes, then waits for the live site to report the new commit (`dist/version.json`, `scripts/verify-live.cjs`) and fails loudly if it does not. Document-only changes do not publish. A pull request template and a section in `AGENTS.md` say who may merge what.
 
