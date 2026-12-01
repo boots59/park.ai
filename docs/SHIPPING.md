@@ -39,6 +39,27 @@ flowchart LR
 - If two pull requests touch the same lines, the second one to merge resolves the conflict and waits for green again.
 - `docs/CHANGELOG.md` and `docs/CONTRIBUTIONS.md` are append-only: add at the end, never rewrite earlier entries.
 
+## Which agent does which job
+Kell's rule, from a kitchen: you do not send the head chef to chop carrots. The session Kell talks to plans and
+delegates; it picks the cheapest agent that can do each job well, and keeps the expensive one for decisions where a
+mistake costs the most.
+
+| Job | Who | Why |
+|---|---|---|
+| Planning a feature, splitting work into tasks, deciding the design | The lead session (the most capable model) | Mistakes here are the most expensive to undo |
+| Security review, and the final read of any change to sign-in, rules or data collection | The lead session | The best available, always |
+| Screens and anything a student sees; sign-in and other sensitive code; a bug nobody can find | Opus | Needs judgement, and for the last two, extra care |
+| Building a feature that has already been planned; writing tests | Sonnet | The plan carries the hard thinking |
+| Searching the code, renames, boilerplate, keeping documents in step | Haiku | Fast and many times cheaper |
+| Reviewing a pull request | A different model from the one that wrote it | A second cook tastes the dish |
+
+- Small jobs are done by whoever is already holding the context. Explaining a five-minute fix to another agent costs
+  more than doing it.
+- Every delegated task gets a written brief: the goal, the files, what is already known, what done looks like, and
+  what not to touch. The agent knows nothing else.
+- The lead session reads every pull request before it merges, whoever wrote it.
+- How hard a model is asked to think (its effort level) is Kell's call. Do not raise it without being asked.
+
 ## Undoing a change
 Press **Revert** on the merged pull request and merge the revert. That publishes the previous version through the
 same path. To publish again without a change, run "publish demo" from the Actions tab.

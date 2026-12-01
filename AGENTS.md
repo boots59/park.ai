@@ -31,6 +31,8 @@ npm run check:rules     # database rules in the Firebase emulator (needs Java). 
 - Merge your own pull request only for changes students do not see (fixes, tests, documents, back end). Anything that
   changes how the app looks or reads, the database rules, what is collected, or security waits for Kell.
 - One task, one branch, one pull request. Update from `main` before merging.
+- When delegating, pick the agent by the job (table in `docs/SHIPPING.md`): the lead session plans and reviews, Opus does
+  screens and sensitive code, Sonnet builds and tests, Haiku searches and renames. A different model reviews.
 
 ## Rules that are not negotiable
 - **No invented facts.** A number on screen or in a document comes from `data/` or `docs/RESULTS.md`, or it is labelled as an estimate, a prediction or sample data.
